@@ -698,6 +698,15 @@ internal fun SettingsView(
                         checked = settings.sidebarModeSwitch,
                         onCheckedChange = { on -> onUpdate { it.copy(sidebarModeSwitch = on) } },
                     )
+                    if (!isDesktop) {
+                        Divider()
+                        SwitchRow(
+                            title = stringResource(Res.string.settings_swipe_to_chat),
+                            detail = stringResource(Res.string.settings_swipe_to_chat_detail),
+                            checked = settings.swipeLeftToChat,
+                            onCheckedChange = { on -> onUpdate { it.copy(swipeLeftToChat = on) } },
+                        )
+                    }
                     // Without the switch, which side the sidebar shows is picked here.
                     if (!settings.sidebarModeSwitch) {
                         Divider()
@@ -1054,6 +1063,13 @@ internal fun SettingsView(
 
                 // Both are the phone's own: its tools and its lock.
                 if (!isDesktop) Section(stringResource(Res.string.settings_section_phone)) {
+                    SwitchRow(
+                        title = stringResource(Res.string.settings_prefer_lan),
+                        detail = stringResource(Res.string.settings_prefer_lan_detail),
+                        checked = settings.preferLan,
+                        onCheckedChange = { on -> onUpdate { it.copy(preferLan = on) } },
+                    )
+                    Divider()
                     NavRow(
                         title = stringResource(Res.string.settings_phone_tools),
                         detail = phoneToolsSummary(settings),

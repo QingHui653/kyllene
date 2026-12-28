@@ -9,6 +9,9 @@ fun interface DeviceNetwork {
     /** False only when the device has no network; true when it has one, or can't tell. */
     fun online(): Boolean
 
+    /** True only for a directly connected LAN. */
+    fun onLan(host: String): Boolean = false
+
     companion object {
         /** For a platform that can't tell: always online, so a failure is put down to the address alone. */
         val Unknown = DeviceNetwork { true }

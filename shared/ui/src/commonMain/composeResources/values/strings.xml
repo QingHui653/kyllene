@@ -76,6 +76,10 @@
     <string name="wallpaper_strong">Strong</string>
     <string name="settings_projects_as_list">Projects as a list</string>
     <string name="settings_projects_as_list_detail">Show the chat list’s projects as one button that opens a list, instead of a row of chips that scrolls sideways.</string>
+    <string name="settings_swipe_to_chat">Swipe left to return to chat</string>
+    <string name="settings_swipe_to_chat_detail">Slide the sidebar without pinning, archiving or deleting chats. Use the long-press menu for these actions.</string>
+    <string name="settings_prefer_lan">Prefer LAN</string>
+    <string name="settings_prefer_lan_detail">Sign in to both addresses and group them as the same machine. While idle in the foreground, prefer a reachable private IPv4 address. Use only on trusted networks.</string>
     <string name="settings_sidebar_switch">Chats and Bots switch</string>
     <string name="settings_sidebar_switch_detail">Show both Chats and Bots in the bottom dock. When off, only the view you pick appears there.</string>
     <string name="settings_sidebar_view">Sidebar shows</string>

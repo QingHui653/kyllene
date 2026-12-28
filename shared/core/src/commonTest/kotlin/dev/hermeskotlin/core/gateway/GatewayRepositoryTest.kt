@@ -9,6 +9,18 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class GatewayRepositoryTest {
+    @Test
+    fun onlySignedInLanPartnerOnSameMachineCanTakeOver() {
+        val external = work.copy(group = "home")
+        val internal = lan.copy(group = "home")
+        val list = GatewayList(listOf(external, internal, lab), currentUrl = work.url)
+        val signedIn = setOf(work.url, lan.url, lab.url)
+        assertEquals(internal, list.lanPartner(work.url, signedIn))
+        assertNull(list.lanPartner(lan.url, signedIn))
+        assertNull(list.lanPartner(lab.url, signedIn))
+        assertNull(list.lanPartner(work.url, signedIn - lan.url))
+    }
+
 
     private val home = SavedGateway("http://100.64.0.1:9119")
     private val work = SavedGateway("https://hermes.work.example")

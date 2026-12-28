@@ -513,6 +513,9 @@ fun SessionsSidebar(
     val selectWord = stringResource(Res.string.sessions_select)
     val openInWindowWord = stringResource(Res.string.sessions_open_in_new_window)
     val makeThreadWord = stringResource(Res.string.sessions_make_a_thread)
+    // With neither action registered SwipeRow leaves both directions to SidebarLayout's drawer.
+    val drawerOnly = !isDesktop && settings?.swipeLeftToChat != false
+    val noSwipe: (SessionSummary) -> SwipeAction? = { null }
     val pinSwipe = { s: SessionSummary ->
         if (s.pinned) SwipeAction(unpinWord, Lucide.PinOff, SwipeKind.Pin) { viewModel.togglePinned(s) }
         else SwipeAction(pinWord, Lucide.Pin, SwipeKind.Pin) { viewModel.togglePinned(s) }
@@ -1151,8 +1154,8 @@ fun SessionsSidebar(
                     searchOpen && searchResults == null -> SessionList(
                         sections.others, selectedId, click, rowActions,
                         menu = rowMenu,
-                        swipeRight = pinSwipe,
-                        swipeLeft = archiveSwipe,
+                        swipeRight = if (drawerOnly) noSwipe else pinSwipe,
+                        swipeLeft = if (drawerOnly) noSwipe else archiveSwipe,
                         statuses = statuses,
                         drafts = drafts,
                         focus = searchList,
@@ -1170,8 +1173,8 @@ fun SessionsSidebar(
                         else -> SessionList(
                             searchResults, selectedId, click, rowActions,
                             menu = rowMenu,
-                            swipeRight = pinSwipe,
-                            swipeLeft = archiveSwipe,
+                            swipeRight = if (drawerOnly) noSwipe else pinSwipe,
+                            swipeLeft = if (drawerOnly) noSwipe else archiveSwipe,
                             showSnippets = true,
                             statuses = statuses,
                             drafts = drafts,
@@ -1188,8 +1191,8 @@ fun SessionsSidebar(
                         onOpen = click,
                         onActions = rowActions,
                         menu = rowMenu,
-                        swipeRight = pinSwipe,
-                        swipeLeft = archiveSwipe,
+                        swipeRight = if (drawerOnly) noSwipe else pinSwipe,
+                        swipeLeft = if (drawerOnly) noSwipe else archiveSwipe,
                         threads = if (ordered) emptyList() else shownThreads,
                         flatThreads = if (ordered) threadBySessionId else emptyMap(),
                         onOpenThread = { click(it.session) },
@@ -1293,8 +1296,8 @@ fun SessionsSidebar(
                         onOpen = open,
                         onActions = rowActions,
                         menu = rowMenu,
-                        swipeRight = archiveSwipe,
-                        swipeLeft = deleteSwipe,
+                        swipeRight = if (drawerOnly) noSwipe else archiveSwipe,
+                        swipeLeft = if (drawerOnly) noSwipe else deleteSwipe,
                         canLoadMore = state.canLoadMore && !filtered && !reordered,
                         loadingMore = state.loadingMore,
                         onLoadMore = viewModel::loadMore,

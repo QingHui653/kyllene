@@ -76,6 +76,10 @@
     <string name="wallpaper_strong">浓</string>
     <string name="settings_projects_as_list">项目以列表显示</string>
     <string name="settings_projects_as_list_detail">将对话列表中的项目显示为一个打开列表的按钮，而不是一排横向滚动的标签。</string>
+    <string name="settings_swipe_to_chat">左滑返回主界面</string>
+    <string name="settings_swipe_to_chat_detail">左滑收起侧栏，右滑不置顶。置顶、归档和删除请用长按菜单。关闭后恢复原手势。</string>
+    <string name="settings_prefer_lan">优先连接内网</string>
+    <string name="settings_prefer_lan_detail">将内外网地址分别登录并设为同一台机器。前台空闲时优先使用可达的内网 IPv4 地址。仅在可信网络使用。</string>
     <string name="settings_sidebar_switch">对话/机器人切换</string>
     <string name="settings_sidebar_switch_detail">在底部导航栏显示对话和机器人。关闭后，底部导航栏仅显示你选择的视图。</string>
     <string name="settings_sidebar_view">侧边栏显示</string>

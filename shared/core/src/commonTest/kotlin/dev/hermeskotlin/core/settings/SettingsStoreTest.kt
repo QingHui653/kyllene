@@ -14,6 +14,21 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SettingsStoreTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun phoneRoutingAndSwipePreferencesSurviveReload() = runTest {
+        val disk = InMemoryKeyValueStore()
+        val store = SettingsStore(disk, backgroundScope)
+        val defaults = store.settings.filterNotNull().first()
+        assertFalse(defaults.preferLan)
+        assertTrue(defaults.swipeLeftToChat)
+        store.update { it.copy(preferLan = true, swipeLeftToChat = false) }
+        advanceUntilIdle()
+        val restored = SettingsStore(disk, backgroundScope).settings.filterNotNull().first()
+        assertTrue(restored.preferLan)
+        assertFalse(restored.swipeLeftToChat)
+    }
+
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test

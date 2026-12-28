@@ -238,6 +238,8 @@ data class AppSettings(
     val projectsAsDropdown: Boolean = false,
     /** The Chats / Bots switch at the top of the sidebar. Off, the sidebar always shows [sidebarView]. */
     val sidebarModeSwitch: Boolean = true,
+    val swipeLeftToChat: Boolean = true,
+    val preferLan: Boolean = false,
     /** What the sidebar shows while [sidebarModeSwitch] is off; with the switch, the side last picked on each gateway shows. */
     val sidebarView: SidebarMode = SidebarMode.Chats,
     /** The sidebar's pages (Inbox, Scheduled, Archived and the rest) as buttons above the chats. Off, none of them. */

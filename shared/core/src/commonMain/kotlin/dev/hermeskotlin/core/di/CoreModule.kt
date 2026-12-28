@@ -104,6 +104,8 @@ val coreModule = module {
     // One engine for the REST calls and the /api/ws upgrade, presenting each gateway's client certificate.
     single { createHttpClient(engine = mtlsEngine(get(), get(), get()), cookies = get<PersistentCookiesStorage>(), access = get(), bearer = get()) }
     single { GatewayProbe(get()) }
+    // No session cookies, bearer tokens or client certificates on LAN discovery.
+    single(named("lan-status")) { GatewayProbe(get(named(OUTSIDE_CLIENT))) }
     single {
         val client = get<HttpClient>()
         ConnectionCheck(get(), get(), openSocket = { url, ticket -> client.openGatewaySocket(url, ticket) })

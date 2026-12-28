@@ -24,6 +24,12 @@ import dev.hermeskotlin.core.connection.GatewayConnection
 import dev.hermeskotlin.core.gateway.AccessTokens
 import dev.hermeskotlin.core.gateway.ClientCertAliases
 import dev.hermeskotlin.core.gateway.GatewayFailover
+import dev.hermeskotlin.core.gateway.GatewayProbe
+import dev.hermeskotlin.core.gateway.LanPreference
+import dev.hermeskotlin.core.gateway.ProbeResult
+import dev.hermeskotlin.core.network.DeviceNetwork
+import kotlin.time.TimeSource
+import kotlinx.coroutines.withTimeoutOrNull
 import dev.hermeskotlin.core.gateway.GatewayList
 import dev.hermeskotlin.core.gateway.GatewayRepository
 import dev.hermeskotlin.core.inbox.InboxStore
@@ -174,6 +180,30 @@ class AppViewModel(
     // Non-cancellable gateway transitions (sign-out, removal, sign-in, profile switch) that suppress new failovers.
     private var transitions = 0
     private var failovers = 0L
+    private val lan = LanPreference()
+    private val started = TimeSource.Monotonic.markNow()
+
+    /** Called only while a grouped chat is in the foreground. Never copy auth between origins. */
+    internal suspend fun checkLan(from: String, target: SavedGateway, network: DeviceNetwork, probe: GatewayProbe): Boolean {
+        val address = target.gatewayUrl
+        fun eligible(): Boolean {
+            val choices = gatewayChoices.value
+            return settings.settings.value?.preferLan == true && transitions == 0 && switching?.isActive != true &&
+                !_openingCall.value && signedInGateway()?.url == from && connection.isConnectedTo(from) &&
+                host.session.value?.state?.value?.running != true &&
+                choices.list.lanPartner(from, choices.signedIn) == target && network.onLan(address.host)
+        }
+        val status = if (eligible()) {
+            (withTimeoutOrNull(2500L) { probe.probe(address) } as? ProbeResult.Reachable)?.status
+        } else null
+        val healthy = status != null && status.authRequired &&
+            (status.gatewayState == "running" || status.gatewayState == null && status.gatewayRunning) && eligible()
+        if (lan.ready(target.url, healthy, started.elapsedNow().inWholeMilliseconds)) {
+            val current = signedInGateway() ?: return false
+            switching = viewModelScope.launch { failOver(current, target) }
+        }
+        return healthy
+    }
 
     fun dismissFailover() {
         _failedOver.value = null
@@ -262,7 +292,10 @@ class AppViewModel(
                 val current = signedInGateway()
                 val choices = gatewayChoices.value
                 val target = failover.next(state, current, choices.list) { it.url in choices.signedIn } ?: return@collect
-                if (current != null) switching = viewModelScope.launch { failOver(current, target) }
+                if (current != null) {
+                    lan.failed(current.url, started.elapsedNow().inWholeMilliseconds)
+                    switching = viewModelScope.launch { failOver(current, target) }
+                }
             }
         }
         // An offer is for the gateway whose chats are open: switching away or signing out drops it.

@@ -65,12 +65,16 @@ import dev.hermeskotlin.ui.bots.LocalBotFaces
 import dev.hermeskotlin.ui.chat.ChatScreen
 import dev.hermeskotlin.ui.chat.ShareTargetSheet
 import dev.hermeskotlin.ui.chat.GreetingPlaces
+import kotlinx.coroutines.delay
+import org.koin.core.qualifier.named
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import dev.hermeskotlin.ui.rooms.RoomScreen
 import dev.hermeskotlin.ui.rooms.DesktopRoomScreen
 import dev.hermeskotlin.ui.rooms.RoomsViewModel
 import dev.hermeskotlin.ui.rooms.RoomFileLink
+import dev.hermeskotlin.core.gateway.GatewayProbe
+import dev.hermeskotlin.core.network.DeviceNetwork
 import dev.hermeskotlin.core.media.GatewayFile
 import dev.hermeskotlin.core.media.MediaApi
 import dev.hermeskotlin.ui.chat.GatewayFileViewer
@@ -331,6 +335,23 @@ private fun Routes() {
 
     val choices by app.gatewayChoices.collectAsStateWithLifecycle()
     var gatewaysOpen by remember { mutableStateOf(false) }
+    val foreground by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val preferences by koinInject<SettingsStore>().settings.collectAsStateWithLifecycle()
+    val currentUrl = (route as? Route.Chat)?.gateway?.url
+    if (!isDesktop && preferences?.preferLan == true && foreground == Lifecycle.State.RESUMED &&
+        currentUrl != null && !gatewaysOpen && !openingCall) {
+        val target = choices.list.lanPartner(currentUrl, choices.signedIn)
+        if (target != null) {
+            val network = koinInject<DeviceNetwork>()
+            val probe = koinInject<GatewayProbe>(named("lan-status"))
+            LaunchedEffect(app, currentUrl, target.url) {
+                while (true) {
+                    val reachable = app.checkLan(currentUrl, target, network, probe)
+                    delay(if (reachable) 1_500L else 15_000L)
+                }
+            }
+        }
+    }
     val shortcuts = LocalShortcuts.current
     val boundChat = remember { mutableStateOf<ChatViewModel?>(null) }
     var pendingReveal by remember { mutableStateOf<Shortcut.RevealChat?>(null) }

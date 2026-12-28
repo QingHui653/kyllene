@@ -54,8 +54,18 @@ data class GatewayList(
 
     /** The other gateways saved as the same machine as [url], in [ordered] order; none when it's in no group. */
     fun sameMachine(url: String): List<SavedGateway> {
+        // The saved group, not a matching port or profile name, establishes identity.
         val group = find(url)?.group ?: return emptyList()
         return ordered.filter { it.group == group && it.url != url }
+    }
+
+    fun lanPartner(url: String, signedIn: Set<String>): SavedGateway? {
+        val current = find(url) ?: return null
+        if (current.group == null || LanPreference.accepts(current.gatewayUrl.host)) return null
+        return sameMachine(url).firstOrNull { candidate ->
+            candidate.url in signedIn && LanPreference.accepts(candidate.gatewayUrl.host) &&
+                candidate.gatewayUrl.withoutUserInfo() == candidate.gatewayUrl
+        }
     }
 }
 
