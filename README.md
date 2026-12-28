@@ -21,7 +21,7 @@
 
 ### 构建并安装
 
-在仓库根目录运行 `./gradlew :androidApp:assembleFossDev`，Windows 可用 `gradlew.bat :androidApp:assembleFossDev`。产物位于 `androidApp/build/outputs/apk/foss/dev/`。**Kyllene Dev** 使用独立包名 `dev.herald.android.dev`，可以和原版并存，首次使用需重新登录。
+在仓库根目录运行 `./gradlew :androidApp:assembleFossDev`，Windows 可用 `gradlew.bat :androidApp:assembleFossDev`。产物位于 `androidApp/build/outputs/apk/foss/dev/`。应用显示名称为 **Kyllene**，独立包名为 `dev.herald.android.dev`，可与官方版并存。两个图标同名，可在应用信息中查看包名来区分。使用相同签名可直接更新此前安装的 Kyllene Dev。
 
 ---
 
