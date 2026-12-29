@@ -12,6 +12,12 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    if (System.getenv("GITHUB_ACTIONS") == "true") {
+        // Shared runners can hit Central's per-IP rate limit on large Android test jars.
+        repositories.maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            content { includeGroup("org.robolectric") }
+        }
+    }
     repositories {
         google()
         mavenCentral()
