@@ -1,6 +1,10 @@
 ## 安卓改版说明 · QingHui653
 
-基于 [Giton22/kyllene v0.24.0](https://github.com/Giton22/kyllene/tree/v0.24.0)。本分支增加了两个手机端开关。下方的截图和下载链接来自上游，安装上游 APK 不会获得这些改动。
+[下载本分支 APK](https://github.com/QingHui653/kyllene/releases/latest/download/Kyllene.apk) · [每周构建记录](https://github.com/QingHui653/kyllene/actions/workflows/weekly-android.yml)
+
+本分支跟踪 [Giton22/kyllene 的 master](https://github.com/Giton22/kyllene/tree/master)，包含尚未发正式版的更新。北京时间每周五 09:17 自动检查，有新提交时合并、测试、签名并发布。合并冲突或测试失败时停止发布，也可在 Actions 中手动运行。下方上游下载链接提供的是原版。
+
+**首次换装前请备份。** 本仓库 Release 使用固定专用签名，无法直接覆盖此前本地调试签名的改版。换装时请只卸载旧改版 `dev.herald.android.dev`，官方版可保留。后续本仓库的周更包可直接覆盖安装。
 
 | 设置位置 | 默认值 | 开启后的行为 |
 | --- | --- | --- |

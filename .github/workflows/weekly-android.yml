@@ -1,0 +1,117 @@
+name: Kyllene weekly Android
+on:
+  schedule:
+    - cron: '17 1 * * 5' # Friday 09:17 Asia/Shanghai
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kyllene-weekly
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'QingHui653/kyllene' && github.ref == 'refs/heads/feature/lan-sidebar'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      publish: ${{ steps.merge.outputs.publish }}
+      upstream: ${{ steps.merge.outputs.upstream }}
+      tree: ${{ steps.merge.outputs.tree }}
+      code: ${{ steps.merge.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Merge upstream in a disposable checkout
+        id: merge
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/Giton22/kyllene.git refs/heads/master
+          upstream=$(git rev-parse FETCH_HEAD)
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]] && git merge-base --is-ancestor "$upstream" HEAD && git tag --points-at HEAD --list 'android-*' | grep -q .; then
+            echo 'Already released this revision.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -c user.name=Kyllene -c user.email=actions@users.noreply.github.com merge --no-ff --no-edit "$upstream"
+          git diff --exit-code "$GITHUB_SHA" HEAD -- .github/workflows/weekly-android.yml
+          git grep -q 'settings.swipeLeftToChat' -- '*SettingsScreen.kt'
+          git grep -q 'app.checkLan(' -- '*App.kt'
+          echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "code=$(($(date +%s) - 1735689600))" >> "$GITHUB_OUTPUT"
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        if: steps.merge.outputs.publish == 'true'
+        with:
+          distribution: jetbrains
+          java-version: '25'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Test and build the standalone Android app
+        if: steps.merge.outputs.publish == 'true'
+        env:
+          CODE: ${{ steps.merge.outputs.code }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --no-configuration-cache --max-workers=3 -PweeklyVersionCode="$CODE" :shared:core:testAndroidHostTest :shared:ui:testAndroidHostTest :androidApp:assembleFossDev
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.merge.outputs.publish == 'true'
+        with:
+          name: build-apk
+          path: androidApp/build/outputs/apk/foss/dev/androidApp-foss-dev.apk
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      UPSTREAM: ${{ needs.build.outputs.upstream }}
+      TREE: ${{ needs.build.outputs.tree }}
+      CODE: ${{ needs.build.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Reproduce the tested merge and verify its tree
+        run: |
+          set -euo pipefail
+          [[ $UPSTREAM =~ ^[0-9a-f]{40}$ && $CODE =~ ^[0-9]+$ ]]
+          git fetch --no-tags https://github.com/Giton22/kyllene.git "$UPSTREAM"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-ff --no-edit "$UPSTREAM"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: build-apk
+          path: ${{ runner.temp }}/apk
+      - name: Sign and verify application identity
+        working-directory: ${{ runner.temp }}
+        env:
+          STORE: ${{ secrets.KYLLENE_KEYSTORE_B64 }}
+          PASSWORD: ${{ secrets.KYLLENE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f weekly.p12' EXIT
+          printf '%s' "$STORE" | base64 -d > weekly.p12
+          unset STORE
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$bt/apksigner" sign --ks weekly.p12 --ks-key-alias kyllene --ks-pass env:PASSWORD --out Kyllene.apk apk/androidApp-foss-dev.apk
+          "$bt/apksigner" verify --print-certs Kyllene.apk
+          "$bt/aapt" dump badging Kyllene.apk > info.txt
+          grep -F "package: name='dev.herald.android.dev' versionCode='$CODE'" info.txt
+          grep -Fx "application-label:'Kyllene'" info.txt
+          sha256sum Kyllene.apk > Kyllene.apk.sha256
+      - name: Publish the tested revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git push origin "HEAD:$GITHUB_REF"
+          tag="android-$(date -u +%Y%m%d)-$CODE"
+          gh release create "$tag" --target "$(git rev-parse HEAD)" --latest --title "Kyllene · $tag" --notes "上游 https://github.com/Giton22/kyllene/commit/$UPSTREAM 。独立包 dev.herald.android.dev，保留内网优先与侧栏防误触。首次从本地调试签名切换请先备份，签名不同无法覆盖安装。" "$RUNNER_TEMP/Kyllene.apk" "$RUNNER_TEMP/Kyllene.apk.sha256"

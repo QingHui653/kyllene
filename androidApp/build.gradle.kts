@@ -56,7 +56,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // 1.2.3 -> 10203: each release installs over the last, as long as the tags only go up.
         val baseVersionCode = computeBaseVersionCode(appVersion)
-        versionCode = abiFilter?.let { baseVersionCode * 10 + abiVersionOffset.getValue(it) } ?: baseVersionCode
+        versionCode = providers.gradleProperty("weeklyVersionCode").orNull?.toInt()
+            ?: abiFilter?.let { baseVersionCode * 10 + abiVersionOffset.getValue(it) } ?: baseVersionCode
         versionName = appVersion
         buildConfigField("String", "RELEASES_REPO", "\"$releasesRepo\"")
     }
