@@ -106,6 +106,10 @@ import dev.hermeskotlin.ui.settings.AppLockCover
 import dev.hermeskotlin.ui.settings.PhoneQuestion
 import dev.hermeskotlin.ui.settings.PhoneQuestionDialog
 import dev.hermeskotlin.ui.settings.SettingsScreen
+import dev.hermeskotlin.core.auth.pluginPageUrl
+import dev.hermeskotlin.core.connection.ConnectionState
+import dev.hermeskotlin.core.connection.GatewayConnection
+import dev.hermeskotlin.ui.plugins.LocalWebappGateway
 import dev.hermeskotlin.ui.plugins.PluginWebView
 import dev.hermeskotlin.ui.signin.SignInScreen
 import dev.hermeskotlin.ui.update.LocalSupportOffer
@@ -118,6 +122,7 @@ import kotlinx.coroutines.launch
 import dev.hermeskotlin.core.inbox.InboxLink
 import dev.hermeskotlin.core.inbox.InboxLinks
 import dev.hermeskotlin.core.rooms.RoomLinks
+import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -189,7 +194,7 @@ fun App(
         settingsStore.update { it.copy(zoom = zoom) }
         true
     }
-    ProvideAppLanguage(settings.language) { hermesTheme(palette)(schemeFor(settings, dark)) {
+    ProvideAppLanguage(settings.language) { hermesTheme(palette, settings.fontFamily)(schemeFor(settings, dark)) {
         val ground = Theme[colors][background]
         LaunchedEffect(ground) { onBackground(ground) }
         CompositionLocalProvider(
@@ -299,7 +304,7 @@ fun HeraldTheme(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     // Each window's own count of its open dialogs.
     val modals = remember { OpenModals() }
-    ProvideAppLanguage(settings.language) { hermesTheme(palette)(schemeFor(settings, isDark(settings))) {
+    ProvideAppLanguage(settings.language) { hermesTheme(palette, settings.fontFamily)(schemeFor(settings, isDark(settings))) {
         // As the app's own window has them: text size, code wrap, glow and the desktop's layout. The zoom is the
         // caller's to put under its title bar.
         CompositionLocalProvider(
@@ -566,6 +571,17 @@ private fun Home(
     // A plugin's page open over everything, served by the gateway itself; null when none is open.
     var pluginUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var pluginLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    // Remember whether this gateway is a gateway-hosted Webapp across transient WebSocket reconnects.
+    val homeKoinScope = currentKoinScope()
+    val gatewayConnection = remember(homeKoinScope) { homeKoinScope.getOrNull<GatewayConnection>() }
+    var knownWebappGateway by rememberSaveable(route.gateway.url) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(gatewayConnection, route.gateway.url) {
+        gatewayConnection?.state?.collect { state ->
+            if (state is ConnectionState.Connected && state.gateway == route.gateway.gatewayUrl) {
+                knownWebappGateway = state.client.sessionAuthority
+            }
+        }
+    }
     var menuOpen by remember { mutableStateOf(false) }
     // The chat bar's options button, which the desktop's menu hangs from when it opened the menu.
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
@@ -606,6 +622,10 @@ private fun Home(
 
     // The open chat, once it exists on the gateway (a new chat gets its row with the first prompt).
     val openSessionId = chatState.storedSessionId?.takeIf { route.target.storedSessionId != null || chatState.hasConversation }
+    val filesSessionId = route.target.storedSessionId ?: openSessionId
+    val filesOpen = key(route.target.gateway.gatewayUrl.value, route.target.profile, filesSessionId, route.target.nonce) {
+        rememberSaveable { mutableStateOf(false) }
+    }
 
     // The open bot's chat was started over elsewhere (Desktop, another phone): follow it to the new one,
     // as Desktop does. Never mid-turn. A chat that only moved on by compression is still this one.
@@ -957,7 +977,7 @@ private fun Home(
                 onOpenPlugin = { plugin ->
                     // The page lives on the gateway the app is signed in to; view it there.
                     plugin.openPath?.let { path ->
-                        pluginUrl = route.gateway.gatewayUrl.resolve(path)
+                        pluginUrl = pluginPageUrl(route.gateway.gatewayUrl, path)
                         pluginLabel = plugin.label
                     }
                 },
@@ -1028,6 +1048,8 @@ private fun Home(
                         onOpenChat = app::openSession,
                         onSwitchProfile = app::switchProfile,
                         viewModel = chat,
+                        filesOpen = filesOpen.value,
+                        onCloseFiles = { filesOpen.value = false },
                         // Not while a page or the chat's menu covers it: typing there mustn't land in the composer.
                         keysEnabled = chatShown && !menuOpen,
                         sessionsBadge = if (alerts) sessionsBadge else SessionsBadge(),
@@ -1124,11 +1146,9 @@ private fun Home(
     // only while the sheet is up, as the palette's is: it changes on every status poll.
     val pendingShare by app.sharePicker.collectAsStateWithLifecycle()
     val shareList = if (pendingShare != null) sessions.state.collectAsStateWithLifecycle().value else null
-    val shareSeen = if (pendingShare != null) sessions.seen.collectAsStateWithLifecycle().value else null
-    val shareUnread = remember(shareList?.sessions, shareSeen) {
-        if (shareSeen == null) emptySet()
-        else shareList?.sessions.orEmpty().mapNotNull { if (shareSeen.isUnread(it)) it.id else null }.toSet()
-    }
+    val shareUnread = if (pendingShare == null) emptySet() else remember(sessions) {
+        sessions.checkedChats(sessions.state.map { it.sessions }).map { it.unread.keys }
+    }.collectAsStateWithLifecycle(emptySet()).value
     ShareTargetSheet(
         visible = pendingShare != null,
         chats = shareList?.sessions.orEmpty(),
@@ -1155,6 +1175,7 @@ private fun Home(
         onDismiss = { menuOpen = false },
         onRenamed = chat::showTitle,
         onDeleted = leaveDeleted,
+        onFiles = { filesOpen.value = true },
         onUsage = chat::openUsage,
         onProcesses = chat::openProcesses,
         onCheckpoints = chat::openCheckpoints,
@@ -1304,11 +1325,13 @@ private fun Home(
     val openPluginUrl = pluginUrl
     val openPluginTitle = pluginLabel
     if (openPluginUrl != null && openPluginTitle != null) {
-        PluginWebView(
-            url = openPluginUrl,
-            gateway = route.gateway.url,
-            title = openPluginTitle,
-            onClose = { pluginUrl = null; pluginLabel = null },
-        )
+        CompositionLocalProvider(LocalWebappGateway provides knownWebappGateway) {
+            PluginWebView(
+                url = openPluginUrl,
+                gateway = route.gateway.url,
+                title = openPluginTitle,
+                onClose = { pluginUrl = null; pluginLabel = null },
+            )
+        }
     }
 }
